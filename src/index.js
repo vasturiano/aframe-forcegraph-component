@@ -301,7 +301,6 @@ if (!AFRAME.components.hasOwnProperty('forcegraph')) {
         while (topObject && !topObject.hasOwnProperty('__graphObjType'))
           topObject = topObject.parent;
         const objType = topObject?.__graphObjType;
-        console.log(topObject);
 
         const prevObjType = state.hoverObjType;
         const prevD = state.hoverD;
