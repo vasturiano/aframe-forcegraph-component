@@ -80,22 +80,12 @@ if (!AFRAME.components.hasOwnProperty('forcegraph')) {
       linkDirectionalParticleColor: {parse: parseAccessor, default: null},
       linkDirectionalParticleResolution: {type: 'number', default: 4}, // how many slice segments in the particle sphere's circumference
       linkDirectionalParticleThreeObject: {parse: parseAccessor, default: null},
-      onNodeHover: {
-        parse: parseFn, default: () => {
-        }
-      },
-      onLinkHover: {
-        parse: parseFn, default: () => {
-        }
-      },
-      onNodeClick: {
-        parse: parseFn, default: () => {
-        }
-      },
-      onLinkClick: {
-        parse: parseFn, default: () => {
-        }
-      },
+      optimizeNodeRendering: {parse: parseAccessor, default: false},
+      optimizeLinkRendering: {parse: parseAccessor, default: false},
+      onNodeHover: { parse: parseFn, default: () => {}},
+      onLinkHover: { parse: parseFn, default: () => {}},
+      onNodeClick: {parse: parseFn, default: () => {}},
+      onLinkClick: {parse: parseFn, default: () => {}},
       forceEngine: {type: 'string', default: 'd3'}, // 'd3' or 'ngraph'
       d3AlphaMin: {type: 'number', default: 0},
       d3AlphaDecay: {type: 'number', default: 0.0228},
@@ -199,7 +189,7 @@ if (!AFRAME.components.hasOwnProperty('forcegraph')) {
       this.el.addEventListener('raycaster-intersected-cleared', ev => state.hoverDetail = ev.detail);
 
       this.el.addEventListener('click', () =>
-        state.hoverObj && this.data['on' + (state.hoverObj.__graphObjType === 'node' ? 'Node' : 'Link') + 'Click'](state.hoverObj.__data)
+        state.hoverD && this.data['on' + (state.hoverObjType === 'node' ? 'Node' : 'Link') + 'Click'](state.hoverD)
       );
     },
 
@@ -256,6 +246,8 @@ if (!AFRAME.components.hasOwnProperty('forcegraph')) {
         'linkDirectionalParticleColor',
         'linkDirectionalParticleResolution',
         'linkDirectionalParticleThreeObject',
+        'optimizeNodeRendering',
+        'optimizeLinkRendering',
         'forceEngine',
         'd3AlphaMin',
         'd3AphaDecay',
@@ -301,27 +293,30 @@ if (!AFRAME.components.hasOwnProperty('forcegraph')) {
       // objects that are neither nodes or links. This makes the interaction a bit erratic if nodes have a lot of links in front.
       // Configuring the raycaster.params.Line.threshold might help with this somewhat, but that config is also not available via the a-frame raycaster component.
 
-      // recurse up until forcegraph obj is found
-      let topObject = intersection ? intersection.object : undefined;
-      while (topObject && !topObject.hasOwnProperty('__graphObjType'))
-        topObject = topObject.parent;
+      const d = this.forceGraph.getIntersectionData(intersection);
 
-      if (topObject !== state.hoverObj) {
-        const prevObjType = state.hoverObj ? state.hoverObj.__graphObjType : null;
-        const prevObjData = state.hoverObj ? state.hoverObj.__data : null;
-        const objType = topObject ? topObject.__graphObjType : null;
-        const objData = topObject ? topObject.__data : null;
+      if (d !== state.hoverD) {
+        // recurse up until forcegraph obj is found
+        let topObject = intersection ? intersection.object : undefined;
+        while (topObject && !topObject.hasOwnProperty('__graphObjType'))
+          topObject = topObject.parent;
+        const objType = topObject?.__graphObjType;
+        console.log(topObject);
+
+        const prevObjType = state.hoverObjType;
+        const prevD = state.hoverD;
 
         if (prevObjType && prevObjType !== objType) {
           // Hover out
-          props['on' + (prevObjType === 'node' ? 'Node' : 'Link') + 'Hover'](null, prevObjData);
+          props['on' + (prevObjType === 'node' ? 'Node' : 'Link') + 'Hover'](null, prevD);
         }
         if (objType) {
           // Hover in
-          props['on' + (objType === 'node' ? 'Node' : 'Link') + 'Hover'](objData, prevObjType === objType ? prevObjData : null);
+          props['on' + (objType === 'node' ? 'Node' : 'Link') + 'Hover'](d, prevObjType === objType ? prevD : null);
         }
 
-        state.hoverObj = topObject;
+        state.hoverD = d;
+        state.hoverObjType = objType;
       }
 
       // Run force-graph ticker
